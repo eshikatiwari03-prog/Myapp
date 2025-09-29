@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title> Weather App</title>
+<style>
+    html, body, #content {
+        height: 100%;
+        margin: 0;
+        font-family: "72", Arial, sans-serif;
+        background-color: #f4f6f9;
+    }
+    .sapUiSizeCompact {
+        font-size: 0.95rem;
+    }
+    .weatherContainer {
+        max-width: 700px;
+        margin: 40px auto;
+        padding: 24px;
+        border-radius: 16px;
+        background: #ffffff;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+    }
+    .sectionCard {
+        background: #fdfdfd;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+    }
+    .forecastBox {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 14px;
+    }
+    .forecastCard {
+        padding: 12px;
+        border-radius: 12px;
+        background: #ffffff;
+        text-align: center;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        width: 110px;
+    }
+    .forecastCard img {
+        width: 55px;
+        height: 55px;
+    }
+    /* spacing for form elements */
+    .formRow {
+        margin-bottom: 16px;
+        width: 100%;
+    }
+    .buttonRow {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+    .mainWeather {
+        text-align: center;
+    }
+    .mainWeather .sapMText {
+        margin: 6px 0;
+        font-size: 1rem;
+        font-weight: 500;
+    }
+</style>
+
+<script
+    id="sap-ui-bootstrap"
+    src="https://ui5.sap.com/resources/sap-ui-core.js"
+    data-sap-ui-theme="sap_horizon"
+    data-sap-ui-libs="sap.m"
+    data-sap-ui-compat-version="edge"
+    data-sap-ui-async="true"
+></script>
+</head>
+
+<body class="sapUiBody sapUiSizeCompact" id="content">
+
+<div class="weatherContainer" id="weatherApp"></div>
+
+<script>
+sap.ui.define([
+    "sap/ui/model/json/JSONModel",
+    "sap/m/App",
+    "sap/m/Page",
+    "sap/m/VBox",
+    "sap/m/Input",
+    "sap/m/Button",
+    "sap/m/Text",
+    "sap/m/Label",
+    "sap/m/MessageToast",
+    "sap/m/Image",
+    "sap/m/HBox"
+], function(JSONModel, App, Page, VBox, Input, Button, Text, Label, MessageToast, Image, HBox) {
+    "use strict";
+
+    var API_KEY = "YOUR_KEY"; // Replace with your OpenWeather API key
+    var oApp = new App({ id: "app" });
+    var oPage = new Page({ title: "🌤️  Advanced Weather Dashboard" });
+
+    // main layout
+    var oVBox = new VBox({ width: "100%", alignItems: "Stretch", justifyContent: "Start" });
+
+    // models
+    var oWeatherModel = new JSONModel({
+        name: "",
+        main: { temp: "", humidity: "" },
+        wind: { speed: "" },
+        weather: [{ main: "", icon: "" }],
+        dt: ""
+    });
+    oApp.setModel(oWeatherModel, "weather");
+
+    var oForecastModel = new JSONModel([]);
+    oApp.setModel(oForecastModel, "forecast");
+
+    // input row
+    var oInput = new Input("cityInput", { placeholder: "Enter city name..." });
+
+    var oButton = new Button({
+        text: "🔍 Get Weather",
+        type: "Emphasized",
+        press: function() { getWeather(oInput.getValue()); }
+    });
+
+    var oLocButton = new Button({
+        text: "📍 My Location",
+        press: function() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(pos) {
+                    var lat = pos.coords.latitude;
+                    var lon = pos.coords.longitude;
+                    loadByCoords(lat, lon);
+                });
+            } else {
+                MessageToast.show("Geolocation not supported");
+            }
+        }
+    });
+
+    // weather details
+    var oIcon = new Image({ src: "", width: "110px", visible: false });
+
+    var oCityText = new Text().bindText("weather>/name", s => "🌍 City: " + (s || "-"));
+    var oTempText = new Text().bindText("weather>/main/temp", s => "🌡️ Temp: " + (s ? s + " °C" : "-"));
+    var oCondText = new Text().bindText("weather>/weather/0/main", s => "🌤️ Condition: " + (s || "-"));
+    var oHumidText = new Text().bindText("weather>/main/humidity", s => "💧 Humidity: " + (s ? s + "%" : "-"));
+    var oWindText = new Text().bindText("weather>/wind/speed", s => "🌬️ Wind: " + (s ? s + " m/s" : "-"));
+    var oTimeText = new Text().bindText("weather>/dt", s => {
+        if (!s) return "⏰ Last Update: -";
+        var d = new Date(s * 1000);
+        return "⏰ Last Update: " + d.toLocaleTimeString();
+    });
+
+    // background update
+    oWeatherModel.attachRequestCompleted(function() {
+        var sIcon = oWeatherModel.getProperty("/weather/0/icon");
+        if (sIcon) {
+            oIcon.setSrc("https://openweathermap.org/img/wn/" + sIcon + "@2x.png");
+            oIcon.setVisible(true);
+        }
+        var sCond = oWeatherModel.getProperty("/weather/0/main");
+        var bg = "#ffffff";
+        if (sCond === "Clear") bg = "#fff3cd";
+        else if (sCond === "Clouds") bg = "#e3e6e9";
+        else if (sCond === "Rain") bg = "#d6e9ff";
+        else if (sCond === "Snow") bg = "#f8f9fa";
+        document.querySelector(".weatherContainer").style.background = bg;
+    });
+
+    // api calls
+    function getWeather(sCity) {
+        if (!sCity) {
+            MessageToast.show("Please enter a city name");
+            return;
+        }
+        var sUrl = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(sCity)}&appid=${API_KEY}&units=metric`;
+        oWeatherModel.loadData(sUrl);
+        getForecast(sCity);
+    }
+
+    function loadByCoords(lat, lon) {
+        var sUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
+        oWeatherModel.loadData(sUrl);
+
+        var sForecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
+        fetch(sForecastUrl).then(r => r.json()).then(processForecast);
+    }
+
+    function getForecast(sCity) {
+        var sUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(sCity)}&appid=${API_KEY}&units=metric`;
+        fetch(sUrl).then(r => r.json()).then(processForecast);
+    }
+
+    function processForecast(data) {
+        if (data && data.list) {
+            let daily = [];
+            for (let i = 0; i < data.list.length; i += 8) {
+                let item = data.list[i];
+                daily.push({
+                    date: new Date(item.dt * 1000).toLocaleDateString(),
+                    temp: item.main.temp,
+                    cond: item.weather[0].main,
+                    icon: item.weather[0].icon
+                });
+            }
+            oForecastModel.setData(daily);
+            renderForecast();
+        }
+    }
+
+    function renderForecast() {
+        var container = document.getElementById("forecastBox");
+        container.innerHTML = "";
+        oForecastModel.getData().forEach(d => {
+            var card = document.createElement("div");
+            card.className = "forecastCard";
+            card.innerHTML = `
+                <div><b>${d.date}</b></div>
+                <img src="https://openweathermap.org/img/wn/${d.icon}.png"/>
+                <div>${d.temp}°C</div>
+                <div>${d.cond}</div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // layout sections
+    var oFormCard = new VBox({}).addStyleClass("sectionCard");
+    oFormCard.addItem(new Label({ text: "Enter City:" }).addStyleClass("formRow"));
+    oFormCard.addItem(oInput.addStyleClass("formRow"));
+    oFormCard.addItem(new HBox({ items: [oButton, oLocButton], justifyContent: "Center" }).addStyleClass("buttonRow"));
+
+    var oWeatherCard = new VBox({}).addStyleClass("sectionCard mainWeather");
+    oWeatherCard.addItem(oIcon);
+    oWeatherCard.addItem(oCityText);
+    oWeatherCard.addItem(oTempText);
+    oWeatherCard.addItem(oCondText);
+    oWeatherCard.addItem(oHumidText);
+    oWeatherCard.addItem(oWindText);
+    oWeatherCard.addItem(oTimeText);
+
+    var oForecastCard = new VBox({}).addStyleClass("sectionCard");
+    oForecastCard.addItem(new Label({ text: "📅 5-Day Forecast" }));
+    oForecastCard.addItem(new HBox("forecastBox", { alignItems: "Center", justifyContent: "Center" }).addStyleClass("forecastBox"));
+
+    oVBox.addItem(oFormCard);
+    oVBox.addItem(oWeatherCard);
+    oVBox.addItem(oForecastCard);
+
+    oPage.addContent(oVBox);
+    oApp.addPage(oPage);
+    oApp.placeAt("weatherApp");
+
+});
+</script>
+
+</body>
+</html>

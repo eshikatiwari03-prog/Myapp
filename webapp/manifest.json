@@ -1,0 +1,70 @@
+{
+  "_version": "1.12.0",
+  "sap.app": {
+    "id": "com.mycompany.project1.project1",
+    "type": "application",
+    "i18n": "i18n/i18n.properties",
+    "applicationVersion": {
+      "version": "1.0.0"
+    },
+    "title": "Weather Dashboard",
+    "description": "A Fiori app to display current weather information",
+    "dataSources": {}
+  },
+  "sap.ui": {
+    "technology": "UI5",
+    "deviceTypes": {
+      "desktop": true,
+      "tablet": true,
+      "phone": true
+    }
+  },
+  "sap.ui5": {
+    "rootView": {
+      "viewName": "com.mycompany.project1.project1.view.App",
+      "type": "XML",
+      "id": "app"
+    },
+    "dependencies": {
+      "minUI5Version": "1.140.0",
+      "libs": {
+        "sap.m": {},
+        "sap.ui.core": {}
+      }
+    },
+    "resourceRoots": {
+      "com.mycompany.project1.project1": "./"
+    },
+    "models": {
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": {
+          "bundleName": "com.mycompany.project1.project1.i18n.i18n"
+        }
+      }
+    },
+    "routing": {
+      "config": {
+        "routerClass": "sap.m.routing.Router",
+        "viewType": "XML",
+        "viewPath": "com.mycompany.project1.project1.view",
+        "controlId": "app",
+        "controlAggregation": "pages",
+        "async": true
+      },
+      "routes": [
+        {
+          "pattern": "",
+          "name": "App",
+          "target": "App"
+        }
+      ],
+      "targets": {
+        "App": {
+          "viewName": "App",
+          "viewLevel": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+<mvc:View
+    controllerName="com.mycompany.project1.project1.controller.App"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    displayBlock="true">
+
+    <App id="app">
+        <Page title="App Title">
+            <content>
+                <VBox class="sapUiSmallMargin" width="50%">
+                    <!-- Example placeholder controls -->
+                    <Label text="Label Example" />
+                    <Input placeholder="Input Example" />
+                    <Button text="Button Example" />
+                    <Text text="Text Example" />
+                </VBox>
+            </content>
+        </Page>
+    </App>
+
+</mvc:View>
